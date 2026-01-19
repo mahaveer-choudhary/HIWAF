@@ -1,1 +1,0 @@
-{"SQL Inj": "strict", "XSS": "strict", "CMD Inj": "strict", "File Include": "strict", "File Uploading": "strict", "Java Code Inj": "strict", "PHP Code Inj": "strict", "SSTI": "strict", "CSRF": "strict", "SSRF": "strict", "Mal HTTP": "strict"}
