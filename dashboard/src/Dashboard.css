@@ -418,8 +418,8 @@ body {
 }
 
 .waf-map-sidebar {
-  flex: 0 0 280px;
-  width: 280px;
+  flex: 0 0 220px;
+  width: 220px;
   background: var(--glass-bg);
   backdrop-filter: var(--glass-blur);
   border-left: 1px solid var(--glass-border);

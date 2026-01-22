@@ -80,7 +80,7 @@ const DetailsModal = ({ title, data, onClose }) => {
 const Dashboard = () => {
   const [stats, setStats] = useState({});
   const [apps, setApps] = useState([]);
-  const [globeSize, setGlobeSize] = useState({ w: 600, h: 500 });
+  const [globeSize, setGlobeSize] = useState({ w: 580, h: 500 });
   const [modal, setModal] = useState({ show: false, title: "", data: [] });
   const globeEl = useRef();
 
