@@ -1,53 +1,86 @@
-# Getting Started with Create React App
+# HIWAF Dashboard
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+[![React](https://img.shields.io/badge/React-19.2.3-blue.svg)](https://reactjs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-16+-green.svg)](https://nodejs.org/)
 
-## Available Scripts
+The HIWAF Dashboard is the React-based web interface component of the HIWAF (High Integrated Web Application Firewall) system. This dashboard provides real-time monitoring and configuration capabilities for the WAF backend.
 
-In the project directory, you can run:
+## 🚀 Features
 
-### `npm start`
+- **Real-Time Monitoring**: Live traffic charts and geographic attack visualization
+- **Application Management**: Configure and monitor protected web applications
+- **Attack Analysis**: Detailed logs and payload inspection for security events
+- **Anti-Bot Analytics**: Bot detection statistics and challenge monitoring
+- **Responsive UI**: Modern dark theme optimized for monitoring environments
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## 🛠️ Quick Start
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+### Prerequisites
+- Node.js 16+
+- HIWAF backend running on port 8000
 
-### `npm test`
+### Installation
+```bash
+cd dashboard
+npm install
+npm start
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+The dashboard will be available at `http://localhost:3000`
 
-### `npm run build`
+## 🔧 Configuration
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+### Backend Connection
+Configure the API endpoint in `src/config.js`:
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```javascript
+const API_BASE =
+  process.env.REACT_APP_API || "http://localhost:8000";
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+Override with environment variable:
+```bash
+REACT_APP_API=http://your-waf-server:8000 npm start
+```
 
-### `npm run eject`
+## 📊 Scripts
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+```bash
+npm start      # Development server
+npm run build  # Production build
+npm test       # Run tests
+```
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+## 🏗️ Project Structure
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+```
+dashboard/
+├── src/
+│   ├── components/     # UI components (Sidebar, Widgets)
+│   ├── pages/         # Dashboard pages (Dashboard, Attacks, etc.)
+│   ├── App.js         # Main app component
+│   ├── config.js      # API configuration
+│   └── index.js       # Entry point
+├── public/            # Static assets
+└── package.json
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+## 🔗 Dependencies
 
-## Learn More
+- React 19.2.3
+- React Router DOM
+- Axios (API calls)
+- Recharts (charts)
+- React Globe.GL (3D globe)
+- Lucide React (icons)
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+## 📝 Notes
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+This is a component of the larger HIWAF project. For complete setup instructions, API documentation, and project overview, see the main [HIWAF README](../README.md).
 
-### Code Splitting
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+**Part of HIWAF** - Web Application Firewall with Integrated Dashboard
 
 ### Analyzing the Bundle Size
 
