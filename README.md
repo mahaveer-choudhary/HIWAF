@@ -68,7 +68,7 @@ cd HIWAF
 ### 2. Backend Setup
 ```bash
 # Install Python dependencies
-pip install flask flask-cors requests
+pip install flask flask-cors requests pywin32 cryptography 
 
 # Initialize database
 python waf_proxy.py
