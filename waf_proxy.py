@@ -268,6 +268,97 @@ ANTIBOT_CHALLENGE_HTML = """
 </html>
 """
 
+# --- WAF BLOCK & WELCOME HTML ---
+WAF_BLOCK_HTML = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Access Denied - HiWAF</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background-color: #f8f9fa; color: #333; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        .container { background: white; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 600px; width: 100%; text-align: center; }
+        .error-code { font-size: 72px; font-weight: bold; color: #dc3545; margin: 0; }
+        h1 { font-size: 24px; margin-bottom: 20px; }
+        p { color: #6c757d; margin-bottom: 30px; text-align: justify;}
+        .details { text-align: left; background: #f8f9fa; padding: 15px; border-radius: 4px; font-family: monospace; font-size: 14px; margin-bottom: 20px; border: 1px solid #e9ecef; word-break: break-all;}
+        .footer { font-size: 12px; color: #adb5bd; margin-top: 30px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="error-code">403</div>
+        <h1>Sorry, you have been blocked</h1>
+        <p>This website is using a security service to protect itself from online attacks. The action you just performed triggered the security solution.</p>
+        <div class="details">
+            <strong>Block Reason:</strong> {{ reason }}<br>
+            <br>
+            <strong>Your IP:</strong> {{ ip }}<br>
+            <strong>URL:</strong> {{ url }}
+        </div>
+        <div class="footer">Protected by HiWAF Security Engine</div>
+    </div>
+</body>
+</html>
+"""
+
+DEFAULT_WELCOME_HTML = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HiWAF Engine</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background-color: #0f172a; color: #f8f9fa; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        .container { text-align: center; background: rgba(15, 23, 42, 0.8); padding: 50px; border-radius: 24px; border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(20px); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); }
+        .shield { font-size: 80px; margin-bottom: 20px; animation: pulse 2s infinite ease-in-out; }
+        h1 { font-size: 36px; margin: 0 0 10px 0; background: linear-gradient(135deg, #00d4ff, #00ff88); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        p { font-size: 18px; color: #94a3b8; }
+        .status { margin-top: 30px; display: inline-block; padding: 8px 16px; background: rgba(0,255,136,0.1); border: 1px solid rgba(0,255,136,0.3); border-radius: 20px; color: #00ff88; font-weight: bold; font-size: 14px;}
+        @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.05); opacity: 0.9; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="shield">🛡️</div>
+        <h1>HiWAF Engine</h1>
+        <p>Your web application firewall is running securely.</p>
+        <div class="status">● System Active</div>
+    </div>
+</body>
+</html>
+"""
+
+NO_APP_HTML = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Domain Not Configured - HiWAF</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background-color: #f8f9fa; color: #333; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        .container { background: white; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 600px; width: 100%; text-align: center; }
+        h1 { font-size: 24px; color: #dc3545; margin-bottom: 20px; }
+        p { color: #6c757d; margin-bottom: 30px; }
+        .domain { font-weight: bold; font-size: 18px; color: #0f172a; background: #e2e8f0; padding: 5px 10px; border-radius: 4px; display: inline-block; margin-top: 10px; }
+        .footer { font-size: 12px; color: #adb5bd; margin-top: 30px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚠️ Domain Not Configured</h1>
+        <p>The HiWAF Engine is running, but no upstream application is configured to handle traffic for this domain.</p>
+        <p>Please add this domain in the HiWAF Dashboard:</p>
+        <div class="domain">{{ domain }}</div>
+        <div class="footer">HiWAF Security Engine</div>
+    </div>
+</body>
+</html>
+"""
+
 # --- DATABASE INIT ---
 def init_db():
     if not os.path.exists("database"): os.makedirs("database")
@@ -1120,16 +1211,20 @@ def proxy(path):
     # 1. Identify Target App
     incoming_host = request.headers.get('Host', '').split(':')[0]
     db = sqlite3.connect(DB_PATH)
-    app_row = db.execute("SELECT * FROM applications WHERE domain = ?", (incoming_host,)).fetchone()
+    
+    # Ensure localhost and 127.0.0.1 are treated identically
+    if incoming_host in ["localhost", "127.0.0.1"]:
+        app_row = db.execute("SELECT * FROM applications WHERE domain IN ('localhost', '127.0.0.1')").fetchone()
+    else:
+        app_row = db.execute("SELECT * FROM applications WHERE domain = ?", (incoming_host,)).fetchone()
+        
     db.close()
 
     if not app_row:
-        if request.host.endswith(":8000"):
-            return jsonify({"status": "waf-running", "msg": "HiWAF Engine Running"}), 200
-        app_name = "Unknown"
-        target_upstream = f"http://{incoming_host}"
-        defense_enabled = 0
-        antibot_enabled = 0
+        if path == "":
+            return render_template_string(DEFAULT_WELCOME_HTML), 200
+        else:
+            return render_template_string(NO_APP_HTML, domain=incoming_host), 404
     else:
         app_name = app_row[1]
         target_upstream = app_row[4]
@@ -1164,7 +1259,7 @@ def proxy(path):
             log_antibot_event(app_name, client_ip, ua, full_url, "Bot Blocked", f"Blocked automation: {bot_pattern}", bot_pattern)
             app_stats[app_name]["blocks"] += 1
             current_stats["blocks"] += 1
-            return jsonify({"error": "Access Denied", "reason": "Automated requests are not allowed", "code": "BOT_DETECTED"}), 403
+            return render_template_string(WAF_BLOCK_HTML, reason="Automated bot detected", ip=client_ip, url=full_url), 403
         
         token = request.cookies.get('waf_clearance')
         if token:
@@ -1208,7 +1303,7 @@ def proxy(path):
                                 adb.commit()
                                 adb.close()
                             except: pass
-                        return jsonify({"error": f"Blocked by Rule: {r_name}"}), 403
+                        return render_template_string(WAF_BLOCK_HTML, reason=f"Blocked by Rule: {r_name}", ip=client_ip, url=full_url), 403
                     elif r_type == "allow": 
                         bypass = True
                         break
@@ -1234,7 +1329,7 @@ def proxy(path):
                             app_stats[app_name]["blocks"] += 1
                         current_stats["blocks"] += 1
                         status_stats[403] += 1
-                        return jsonify({"error": "Malicious Payload Detected", "type": type, "pattern": pattern}), 403
+                        return render_template_string(WAF_BLOCK_HTML, reason=f"{type} Payload Detected", ip=client_ip, url=full_url), 403
 
     # --- FORWARD REQUEST ---
     return forward_request(path, app_name, target_upstream)
