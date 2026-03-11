@@ -322,7 +322,7 @@ const SemanticView = ({ onBack }) => {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
       <div className="waf-bg-grid" />
-      
+
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
           <h2 style={{ color: "#f0f4f8", margin: 0, fontSize: "24px", fontWeight: "700" }}>Semantic Analysis Engine</h2>
@@ -590,6 +590,7 @@ const Attacks = () => {
   const [selectedLog, setSelectedLog] = useState(null);
   const [showAppMenu, setShowAppMenu] = useState(false);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const fetchApps = async () => {
       try {
@@ -1081,11 +1082,11 @@ const Attacks = () => {
 
             {/* USE THE OPTIMIZED ROW COMPONENT */}
             {filteredList.map((item, i) => (
-              <AttackRow 
-                key={i} 
-                item={item} 
-                view={view} 
-                onDetail={setSelectedLog} 
+              <AttackRow
+                key={i}
+                item={item}
+                view={view}
+                onDetail={setSelectedLog}
               />
             ))}
 

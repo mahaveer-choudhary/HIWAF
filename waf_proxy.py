@@ -8,10 +8,16 @@ import glob
 import hmac
 import hashlib
 import base64
+import urllib3
 from flask import Flask, request, Response, jsonify, make_response, render_template_string
 from flask_cors import CORS
 from datetime import datetime
+import socket
 from detection_engine.signatures import check_signatures
+from utils import auth
+
+# Suppress InsecureRequestWarning for local proxying
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 app = Flask(__name__)
 CORS(app)
@@ -290,9 +296,9 @@ def init_db():
             pass  # Column already exists
         conn.commit()
         conn.close()
-        print(f"✅ Database connected: {DB_PATH}")
+        print(f"[SUCCESS] Database connected: {DB_PATH}")
     except Exception as e:
-        print(f"❌ DB Init Error: {e}")
+        print(f"[ERROR] DB Init Error: {e}")
 
 def app_db_path(app_name):
     clean_name = "".join(x for x in app_name if x.isalnum() or x in "._-")
@@ -381,6 +387,7 @@ def update_history():
 
 # --- API: STATISTICS (Aggregates from Active Apps) ---
 @app.route('/api/stats', methods=['GET'])
+@auth.require_auth
 def get_stats():
     update_history()
     
@@ -460,6 +467,59 @@ def get_stats():
         "attack_types": attack_type_list 
     })
 
+
+# --- API: AUTHENTICATION ---
+@app.route('/api/auth/register', methods=['POST'])
+def api_register():
+    data = request.json
+    name = data.get('name')
+    email = data.get('email')
+    password = data.get('password')
+    
+    if not all([name, email, password]):
+        return jsonify({'error': 'Missing required fields'}), 400
+        
+    result, error = auth.register_user(name, email, password)
+    if error:
+        return jsonify({'error': error}), 400
+        
+    return jsonify(result)
+
+@app.route('/api/auth/login', methods=['POST'])
+def api_login():
+    data = request.json
+    email = data.get('email')
+    password = data.get('password')
+    
+    if not all([email, password]):
+        return jsonify({'error': 'Missing email or password'}), 400
+        
+    result, error = auth.login_user(email, password)
+    if error:
+        return jsonify({'error': error}), 401
+        
+    return jsonify(result)
+
+@app.route('/api/auth/update_password', methods=['PUT'])
+@auth.require_auth
+def api_update_password():
+    data = request.json
+    email = data.get('email')
+    old_password = data.get('old_password')
+    new_password = data.get('new_password')
+    
+    if not all([email, old_password, new_password]):
+        return jsonify({'error': 'Missing fields'}), 400
+        
+    # Security: Ensure user is only updating their own password
+    if hasattr(request, 'user') and request.user.get('email') != email:
+        return jsonify({'error': 'Unauthorized account action'}), 403
+        
+    success, message = auth.update_password(email, old_password, new_password)
+    if not success:
+        return jsonify({'error': message}), 400
+        
+    return jsonify({'status': 'success', 'message': message})
 
 # --- API: ANTI-BOT STATISTICS ---
 @app.route('/api/antibot/stats', methods=['GET'])
@@ -615,6 +675,7 @@ def get_antibot_logs():
 
 # --- API: APP MANAGEMENT (WITH ANTIBOT MODE) ---
 @app.route('/api/apps', methods=['GET', 'POST', 'DELETE', 'PUT'])
+@auth.require_auth
 def manage_apps():
     conn = sqlite3.connect(DB_PATH)
 
@@ -701,6 +762,7 @@ def manage_apps():
 
 # --- API: WAF CONFIGURATION (For Semantic Analysis) ---
 @app.route('/api/config', methods=['GET', 'POST'])
+@auth.require_auth
 def handle_config():
     config_path = "database/waf_config.json"
     
@@ -725,6 +787,7 @@ def handle_config():
 
 
 @app.route('/api/attacks', methods=['GET'])
+@auth.require_auth
 def get_attacks_api():
     app_name = request.args.get("app")
     if not app_name: return jsonify({"logs": [], "events": []})
@@ -773,6 +836,7 @@ def get_attacks_api():
 
 
 @app.route('/api/attack/details', methods=['GET'])
+@auth.require_auth
 def get_attack_details():
     app_name = request.args.get("app") 
     attack_type = request.args.get("type")
@@ -825,6 +889,77 @@ def manage_rules():
         conn.commit()
         conn.close()
         return jsonify({"status": "updated"})
+
+
+# --- API: CUSTOM PAYLOADS ---
+import werkzeug.utils
+
+@app.route('/api/payloads', methods=['GET', 'POST', 'DELETE'])
+def manage_payloads():
+    payloads_dir = os.path.join(os.path.dirname(__file__), 'detection_engine', 'payloads')
+    
+    if request.method == 'GET':
+        files = []
+        if os.path.exists(payloads_dir):
+            for root, dirs, filenames in os.walk(payloads_dir):
+                for filename in filenames:
+                    if filename.endswith('.txt'):
+                        # Get path relative to the payloads_dir
+                        rel_dir = os.path.relpath(root, payloads_dir)
+                        if rel_dir == '.':
+                            files.append(filename)
+                        else:
+                            files.append(f"{rel_dir}/{filename}".replace('\\', '/'))
+        return jsonify(sorted(files))
+
+    if request.method == 'POST':
+        if 'file' not in request.files:
+            return jsonify({"error": "No file part"}), 400
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({"error": "No selected file"}), 400
+        if file and file.filename.endswith('.txt'):
+            filename = werkzeug.utils.secure_filename(file.filename)
+            if not os.path.exists(payloads_dir):
+                os.makedirs(payloads_dir)
+            file.save(os.path.join(payloads_dir, filename))
+            # Automatically reload payloads
+            from detection_engine.signatures import load_custom_payloads
+            load_custom_payloads()
+            return jsonify({"status": "uploaded", "filename": filename})
+        return jsonify({"error": "Invalid file type. Only .txt files are allowed."}), 400
+
+    if request.method == 'DELETE':
+        filename = request.args.get('filename')
+        if not filename:
+            return jsonify({"error": "Filename required"}), 400
+            
+        # Prevent directory traversal
+        if '..' in filename or filename.startswith('/'):
+            return jsonify({"error": "Invalid filename"}), 400
+            
+        filepath = os.path.abspath(os.path.join(payloads_dir, filename))
+        
+        # Ensure the resolved path is actually inside the payloads directory
+        if not filepath.startswith(os.path.abspath(payloads_dir)):
+            return jsonify({"error": "Invalid file path"}), 400
+            
+        if os.path.exists(filepath):
+            try:
+                os.remove(filepath)
+                # Automatically reload payloads
+                from detection_engine.signatures import load_custom_payloads
+                load_custom_payloads()
+                return jsonify({"status": "deleted", "filename": filename})
+            except Exception as e:
+                return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "File not found"}), 404
+
+@app.route('/api/payloads/reload', methods=['POST'])
+def reload_payloads():
+    from detection_engine.signatures import load_custom_payloads
+    load_custom_payloads()
+    return jsonify({"status": "reloaded"})
 
 
 # --- API: ALLOW/DENY LOGS (Aggregated - Excludes Anti-Bot) ---
@@ -906,26 +1041,87 @@ def api_options(path):
     return response
 
 
-# =====================================================
-# DYNAMIC PROXY WITH ANTI-BOT INTEGRATION
-# =====================================================
+def get_target_url(upstream, path):
+    from urllib.parse import urlparse
+    parsed = urlparse(upstream)
+    host = parsed.netloc
+    return f"{upstream.rstrip('/')}/{path}", host
 
-@app.route('/', defaults={'path': ''})
-@app.route('/<path:path>', methods=["GET", "POST", "PUT", "DELETE"])
+def forward_request(path, app_name, target_upstream):
+    """Robust request forwarding with retries and CORS enforcement."""
+    try:
+        fwd_headers = {}
+        for name, value in request.headers.items():
+            k_lower = name.lower()
+            if k_lower not in ['host', 'content-length', 'accept-encoding', 'if-none-match', 'if-modified-since']:
+                fwd_headers[name] = value
+        
+        from urllib.parse import urlparse
+        target_host = urlparse(target_upstream).netloc
+        if target_host:
+            fwd_headers['Host'] = target_host
+
+        resp = None
+        last_error = ""
+        for attempt in range(5):
+            try:
+                resp = requests.request(
+                    method=request.method, 
+                    url=f"{target_upstream.rstrip('/')}/{path}", 
+                    headers=fwd_headers, 
+                    data=request.get_data(), 
+                    params=request.args, 
+                    allow_redirects=False,
+                    verify=False,
+                    timeout=15
+                )
+                break
+            except Exception as e:
+                last_error = str(e)
+                print(f"⚠️ Attempt {attempt+1} failed: {last_error}")
+                time.sleep(1)
+        
+        if not resp:
+            raise Exception(f"Upstream exhausted retries: {last_error}")
+            
+        if app_name in app_stats:
+            app_stats[app_name]["status"][resp.status_code] = app_stats[app_name]["status"].get(resp.status_code, 0) + 1
+        if app_name in per_app_status:
+            per_app_status[app_name][resp.status_code] = per_app_status[app_name].get(resp.status_code, 0) + 1
+
+        excluded_headers = {
+            'content-encoding', 'content-length', 'transfer-encoding', 'connection',
+            'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailers', 'upgrade',
+            'strict-transport-security', 'nel', 'report-to', 'expect-ct', 'public-key-pins'
+        }
+        
+        out_headers = []
+        has_cors = False
+        for name, value in resp.headers.items():
+            if name.lower() not in excluded_headers:
+                out_headers.append((name, value))
+            if name.lower() == 'access-control-allow-origin':
+                has_cors = True
+
+        if not has_cors:
+            out_headers.append(('Access-Control-Allow-Origin', '*'))
+
+        return Response(resp.content, resp.status_code, out_headers)
+
+    except Exception as e:
+        print(f"❌ Proxy Error: {e}")
+        return Response(json.dumps({"error": f"Proxy Failure: {str(e)}"}), 503, content_type='application/json')
+
+@app.route('/', defaults={'path': ''}, methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'])
+@app.route('/<path:path>', methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'])
 def proxy(path):
     global current_stats
     
-    if request.method == "OPTIONS":
-        return "", 204
-
-    # Skip API routes
-    if path.startswith('api/'):
-        return jsonify({"error": "Not Found"}), 404
-    
+    # 1. Identify Target App
     incoming_host = request.headers.get('Host', '').split(':')[0]
-    conn = sqlite3.connect(DB_PATH)
-    app_row = conn.execute('SELECT * FROM applications WHERE domain = ?', (incoming_host,)).fetchone()
-    conn.close()
+    db = sqlite3.connect(DB_PATH)
+    app_row = db.execute("SELECT * FROM applications WHERE domain = ?", (incoming_host,)).fetchone()
+    db.close()
 
     if not app_row:
         if request.host.endswith(":8000"):
@@ -949,65 +1145,36 @@ def proxy(path):
     req_body = request.get_data(as_text=True)
     ua = request.headers.get('User-Agent', '')
 
-    # --- UPDATE PER-APP STATS ---
+    # Update Location and Device Stats
     loc = get_real_location(client_ip)
     os_name, browser = parse_user_agent(ua)
-    
     if app_name != "Unknown":
         app_stats[app_name]["os"][os_name] += 1
         app_stats[app_name]["browser"][browser] += 1
         app_stats[app_name]["path"]["/" + path] += 1
         if loc["country"] != "Unknown": 
             app_stats[app_name]["country"][loc["country"]] += 1
-        
         if loc["lat"] != 0: 
             map_points.append({"lat": loc["lat"], "lng": loc["lon"], "color": "#f43f5e"})
 
-    # =====================================================
-    # ANTI-BOT PROTECTION CHECK
-    # =====================================================
+    # 2. Anti-Bot Protection
     if antibot_enabled and app_name != "Unknown":
-        
-        # 1. Check for known bot/automation User-Agents
         is_bot, bot_pattern = is_automation_user_agent(ua)
         if is_bot:
-            # Block automation tools immediately
-            log_antibot_event(app_name, client_ip, ua, full_url, "Bot Blocked", 
-                            f"Blocked automation: {bot_pattern}", bot_pattern)
+            log_antibot_event(app_name, client_ip, ua, full_url, "Bot Blocked", f"Blocked automation: {bot_pattern}", bot_pattern)
             app_stats[app_name]["blocks"] += 1
             current_stats["blocks"] += 1
-            return jsonify({
-                "error": "Access Denied",
-                "reason": "Automated requests are not allowed",
-                "code": "BOT_DETECTED"
-            }), 403
+            return jsonify({"error": "Access Denied", "reason": "Automated requests are not allowed", "code": "BOT_DETECTED"}), 403
         
-        # 2. Check for browser challenge cookie
         token = request.cookies.get('waf_clearance')
-        
         if token:
-            # Verify existing token
             is_valid, reason = verify_antibot_token(token, client_ip)
-            if is_valid:
-                # Token valid - log as passed and continue
-                # Don't log every request, only first verification
-                pass
-            else:
-                # Token invalid - serve new challenge
-                log_antibot_event(app_name, client_ip, ua, full_url, "Bot Challenge", 
-                                f"Token invalid: {reason}", "unknown")
-                encrypted_challenge = generate_antibot_token(client_ip)
-                return render_template_string(ANTIBOT_CHALLENGE_HTML, payload=encrypted_challenge)
+            if not is_valid:
+                return generate_antibot_challenge(app_name, client_ip, ua, full_url)
         else:
-            # No token - serve challenge
-            log_antibot_event(app_name, client_ip, ua, full_url, "Bot Challenge", 
-                            "No clearance token", "unknown")
-            encrypted_challenge = generate_antibot_token(client_ip)
-            return render_template_string(ANTIBOT_CHALLENGE_HTML, payload=encrypted_challenge)
+            return generate_antibot_challenge(app_name, client_ip, ua, full_url)
 
-    # =====================================================
-    # WAF DEFENSE (Existing Attack Detection)
-    # =====================================================
+    # 3. Security (Signature) Checks
     if defense_enabled and app_name != "Unknown":
         bypass = False
         try:
@@ -1028,17 +1195,19 @@ def proxy(path):
                     if not match: break
                 if match:
                     if r_type == "deny":
-                        app_stats[app_name]["blocks"] += 1
+                        if app_name != "Unknown":
+                            app_stats[app_name]["blocks"] += 1
                         current_stats["blocks"] += 1
                         status_stats[403] += 1
-                        init_app_db(app_name)
-                        try:
-                            adb = sqlite3.connect(app_db_path(app_name))
-                            adb.execute("INSERT INTO attacks (ip_address, request_body, attack_type, rule_name, method, headers) VALUES (?, ?, ?, ?, ?, ?)", 
-                                       (client_ip, full_url, "Deny Rule", r_name, request.method, json.dumps(dict(request.headers))))
-                            adb.commit()
-                            adb.close()
-                        except: pass
+                        if app_name != "Unknown":
+                            init_app_db(app_name)
+                            try:
+                                adb = sqlite3.connect(app_db_path(app_name))
+                                adb.execute("INSERT INTO attacks (ip_address, request_body, attack_type, rule_name, method, headers) VALUES (?, ?, ?, ?, ?, ?)", 
+                                           (client_ip, full_url, "Deny Rule", r_name, request.method, json.dumps(dict(request.headers))))
+                                adb.commit()
+                                adb.close()
+                            except: pass
                         return jsonify({"error": f"Blocked by Rule: {r_name}"}), 403
                     elif r_type == "allow": 
                         bypass = True
@@ -1046,52 +1215,33 @@ def proxy(path):
         except: pass
 
         if not bypass:
-            is_mal, type, pattern = check_signatures(full_url, req_body)
-            if is_mal:
+            is_malicious, type, pattern = check_signatures(full_url, req_body)
+            if is_malicious:
                 config_key = TYPE_MAPPING.get(type, type)
                 mode = waf_config.get(config_key, "strict")
                 if mode != "disabled":
-                    init_app_db(app_name)
-                    try:
-                        adb = sqlite3.connect(app_db_path(app_name))
-                        adb.execute("INSERT INTO attacks (ip_address, request_body, attack_type, payload_sample, method, headers) VALUES (?, ?, ?, ?, ?, ?)", 
-                                   (client_ip, full_url, type, pattern, request.method, json.dumps(dict(request.headers))))
-                        adb.commit()
-                        adb.close()
-                    except: pass
+                    if app_name != "Unknown":
+                        init_app_db(app_name)
+                        try:
+                            adb = sqlite3.connect(app_db_path(app_name))
+                            adb.execute("INSERT INTO attacks (ip_address, request_body, attack_type, payload_sample, method, headers) VALUES (?, ?, ?, ?, ?, ?)", 
+                                       (client_ip, full_url, type, pattern, request.method, json.dumps(dict(request.headers))))
+                            adb.commit()
+                            adb.close()
+                        except: pass
                     if mode == "strict":
-                        app_stats[app_name]["blocks"] += 1
+                        if app_name != "Unknown":
+                            app_stats[app_name]["blocks"] += 1
                         current_stats["blocks"] += 1
                         status_stats[403] += 1
-                        return jsonify({"error": "Malicious Payload Detected", "type": type}), 403
+                        return jsonify({"error": "Malicious Payload Detected", "type": type, "pattern": pattern}), 403
 
     # --- FORWARD REQUEST ---
-    try:
-        fwd_headers = {k:v for k,v in request.headers if k.lower() != 'host'}
-        resp = requests.request(
-            method=request.method, 
-            url=f"{target_upstream.rstrip('/')}/{path}", 
-            headers=fwd_headers, 
-            data=request.get_data(), 
-            params=request.args, 
-            allow_redirects=False
-        )
-        
-        # UPDATE STATS (Success Response)
-        if app_name != "Unknown":
-            app_stats[app_name]["status"][resp.status_code] += 1
-            per_app_status[app_name][resp.status_code] += 1
-            
-        return Response(resp.content, resp.status_code, resp.headers.items())
-    except Exception as e:
-        if app_name != "Unknown":
-            app_stats[app_name]["status"][502] += 1
-            
-        return jsonify({"error": "Upstream Unreachable"}), 502
+    return forward_request(path, app_name, target_upstream)
 
 
 if __name__ == '__main__':
     init_db()
-    print("🚀 HiWAF Engine Running on :8000")
-    print("🛡️  Anti-Bot Protection: Available (Enable per-app in dashboard)")
+    print("[READY] HiWAF Engine Running on :8000")
+    print("[INFO]  Anti-Bot Protection: Available (Enable per-app in dashboard)")
     app.run(port=8000, threaded=True)

@@ -1,18 +1,21 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { 
-  Zap, 
-  Layout, 
-  AlertTriangle, 
-  Lock, 
-  Users, 
+import {
+  Zap,
+  Layout,
+  AlertTriangle,
+  Lock,
+  Users,
   Settings,
-  Shield 
+  Shield,
+  Activity,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 
 // --- Configuration ---
 const navItems = [
-  { label: "Statistics", path: "/", icon: Zap },
+  { label: "Statistics", path: "/dashboard", icon: Zap },
   { label: "Applications", path: "/applications", icon: Layout },
   { label: "Attacks", path: "/attacks", icon: AlertTriangle },
   { label: "Allow & Deny", path: "/allow", icon: Lock },
@@ -20,269 +23,384 @@ const navItems = [
   { label: "Settings", path: "/settings", icon: Settings },
 ];
 
-// --- Individual Nav Item Component ---
-const NavItem = ({ item, isActive }) => {
-  const navigate = useNavigate();
-  const itemRef = useRef(null);
-  const [isHovered, setIsHovered] = useState(false);
-
-  // Calculates mouse position relative to the item for the "flashlight" glow
-  const handleMouseMove = useCallback((e) => {
-    if (!itemRef.current) return;
-    const rect = itemRef.current.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    
-    // Set CSS variables for this specific element
-    itemRef.current.style.setProperty('--mouse-x', `${x}%`);
-    itemRef.current.style.setProperty('--mouse-y', `${y}%`);
-  }, []);
-
-  const Icon = item.icon;
-
-  return (
-    <div 
-      ref={itemRef}
-      className={`waf-nav-item ${isActive ? 'active' : ''}`}
-      onClick={() => navigate(item.path)}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
-      {/* 1. Cursor-tracking Glow (The flashlight effect) */}
-      <div className="waf-nav-glow" />
-
-      {/* 2. Active Indicator Line */}
-      {isActive && <div className="waf-nav-active-line" />}
-
-      {/* 3. Content */}
-      <div className="waf-nav-content">
-        <Icon size={20} className={`waf-nav-icon ${isActive ? 'active-icon' : ''}`} />
-        <span className="waf-nav-label">{item.label}</span>
-      </div>
-
-      {/* 4. Shine/Sweep Effect on Hover */}
-      <div className="waf-nav-shine" />
-    </div>
-  );
-};
-
-// --- Main Sidebar Component ---
-const Sidebar = () => {
+const SidebarTest = () => {
   const location = useLocation();
-  const sidebarRef = useRef(null);
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-
-  // Tracks mouse over the whole sidebar for the large ambient background glow
-  const handleSidebarMouseMove = useCallback((e) => {
-    if (!sidebarRef.current) return;
-    const rect = sidebarRef.current.getBoundingClientRect();
-    setMousePos({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top
-    });
-  }, []);
+  const navigate = useNavigate();
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   return (
     <>
-      {/* STYLES INJECTED HERE 
-         This ensures the layout uses 'sticky' (fixing the overlap)
-         while keeping all the advanced visual effects.
-      */}
       <style>{`
-        /* LAYOUT & STRUCTURE (Prevents Overlap) */
-        .waf-sidebar {
-          width: 260px;
-          height: 100vh;
-          background: #141620; /* Matches your Dashboard theme */
-          border-right: 1px solid #222;
+        /* LAYOUT & STRUCTURE (Floating Glassmorphism) */
+        .waf-sidebar-test {
+          width: 270px;
+          height: calc(100vh - 40px);
+          margin: 20px; /* Floating effect margin */
+          background: rgba(15, 20, 30, 0.65); /* Sleek translucent dark */
+          border: 1px solid rgba(255, 255, 255, 0.08); /* Subtle glass edge */
+          border-radius: 24px;
+          backdrop-filter: blur(24px);
+          -webkit-backdrop-filter: blur(24px);
           display: flex;
           flex-direction: column;
-          position: sticky; /* CRITICAL: Keeps it in flow but pinned */
-          top: 0;
+          position: sticky;
+          top: 20px;
           flex-shrink: 0;
-          overflow: hidden;
+          overflow: visible; /* to allow tooltip popouts if needed */
           z-index: 50;
+          box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+          transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .waf-sidebar-test.collapsed {
+          width: 88px;
         }
 
         /* Ambient Glow behind the sidebar */
-        .waf-sidebar-ambient-glow {
+        .sidebar-glow-blob {
           position: absolute;
-          width: 400px;
-          height: 400px;
-          background: radial-gradient(circle, rgba(6, 182, 212, 0.08) 0%, transparent 70%);
+          width: 200px;
+          height: 200px;
+          background: rgba(6, 182, 212, 0.15);
+          filter: blur(60px);
           border-radius: 50%;
-          pointer-events: none;
-          transform: translate(-50%, -50%);
-          transition: transform 0.1s;
-          left: var(--sidebar-glow-x);
-          top: var(--sidebar-glow-y);
+          top: -50px;
+          left: -50px;
           z-index: 0;
+          pointer-events: none;
         }
 
         /* Logo Section */
-        .waf-sidebar-logo {
-          padding: 30px 20px;
+        .waf-sidebar-logo-container {
+          padding: 32px 24px 28px;
           display: flex;
           align-items: center;
-          gap: 12px;
+          gap: 14px;
           position: relative;
           z-index: 2;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+          margin-bottom: 16px;
+          cursor: pointer;
         }
         
-        .waf-logo-text {
-          font-size: 22px;
+        .waf-logo-icon-box {
+          width: 40px;
+          height: 40px;
+          border-radius: 12px;
+          background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(59, 130, 246, 0.2));
+          border: 1px solid rgba(6, 182, 212, 0.3);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 0 15px rgba(6, 182, 212, 0.2);
+        }
+
+        .waf-logo-text-new {
+          font-size: 24px;
           font-weight: 800;
           letter-spacing: 0.5px;
-          color: #fff;
+          background: linear-gradient(to right, #fff, #94a3b8);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
           font-family: 'Inter', sans-serif;
+          white-space: nowrap;
+          transition: opacity 0.3s, width 0.3s;
+        }
+        
+        .waf-sidebar-test.collapsed .waf-logo-text-new {
+          opacity: 0;
+          width: 0;
+          pointer-events: none;
         }
 
         /* Navigation Container */
-        .waf-nav {
+        .waf-nav-new {
           display: flex;
           flex-direction: column;
-          gap: 8px;
-          padding: 0;
+          gap: 6px;
+          padding: 0 12px; /* Margin from edges to create pills */
+          flex: 1; /* Pushes bottom items down */
+          position: relative;
+          z-index: 2;
+          overflow-y: auto;
+        }
+
+        .waf-nav-new::-webkit-scrollbar {
+          width: 4px;
+        }
+        .waf-nav-new::-webkit-scrollbar-thumb {
+          background: rgba(255,255,255,0.1);
+          border-radius: 4px;
+        }
+
+        /* Individual Nav Item (Pill style) */
+        .waf-nav-item-new {
+          position: relative;
+          display: flex;
+          align-items: center;
+          padding: 12px 16px;
+          border-radius: 14px;
+          cursor: pointer;
+          overflow: hidden;
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+          color: #94a3b8;
+          border: 1px solid transparent;
+        }
+
+        .waf-nav-item-new:hover {
+          color: #e2e8f0;
+          background: rgba(255, 255, 255, 0.04);
+          transform: translateX(4px);
+        }
+
+        /* Active State */
+        .waf-nav-item-new.active {
+          background: linear-gradient(135deg, rgba(6, 182, 212, 0.15) 0%, rgba(59, 130, 246, 0.05) 100%);
+          border: 1px solid rgba(6, 182, 212, 0.2);
+          color: #fff;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+          transform: translateX(4px);
+        }
+        
+        .waf-sidebar-test.collapsed .waf-nav-item-new {
+             padding: 12px;
+             justify-content: center;
+        }
+        
+        .waf-sidebar-test.collapsed .waf-nav-item-new:hover,
+        .waf-sidebar-test.collapsed .waf-nav-item-new.active {
+             transform: translateX(0px); /* stop the right-shift when collapsed to keep icons centered */
+        }
+
+        /* The Content (Icon + Text) */
+        .waf-nav-content-new {
+          display: flex;
+          align-items: center;
+          gap: 14px;
           position: relative;
           z-index: 2;
         }
 
-        /* Individual Nav Item */
-        .waf-nav-item {
-          position: relative;
-          display: flex;
-          align-items: center;
-          padding: 14px 20px;
-          cursor: pointer;
-          overflow: hidden;
-          transition: color 0.2s;
-          color: #94a3b8;
-        }
-
-        .waf-nav-item:hover {
-          color: #e2e8f0;
-        }
-
-        /* Active State */
-        .waf-nav-item.active {
-          background: linear-gradient(90deg, rgba(6,182,212,0.1) 0%, transparent 100%);
-          color: #fff;
-        }
-
-        /* The Cyan Line on the left for active items */
-        .waf-nav-active-line {
-          position: absolute;
-          left: 0;
-          top: 0;
-          bottom: 0;
-          width: 3px;
-          background: #06b6d4;
-          box-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
-          animation: lineFadeIn 0.3s ease;
-        }
-
-        /* The Content (Icon + Text) */
-        .waf-nav-content {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          position: relative;
-          z-index: 2; /* Keeps text above the glow */
-        }
-
-        .waf-nav-label {
-          font-size: 14px;
+        .waf-nav-label-new {
+          font-size: 14.5px;
           font-weight: 500;
+          letter-spacing: 0.2px;
+          white-space: nowrap;
+          transition: opacity 0.3s, transform 0.3s;
         }
 
-        /* Mouse-tracking Glow (The Flashlight) */
-        .waf-nav-glow {
-          position: absolute;
-          inset: 0;
-          background: radial-gradient(
-            circle at var(--mouse-x) var(--mouse-y),
-            rgba(255, 255, 255, 0.06),
-            transparent 50%
-          );
+        .waf-sidebar-test.collapsed .waf-nav-label-new {
+            opacity: 0;
+            position: absolute;
+            pointer-events: none;
+            transform: translateX(-10px);
+        }
+
+        /* Small Active Dot Indicator */
+        .nav-active-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: #06b6d4;
+          box-shadow: 0 0 10px #06b6d4;
+          margin-left: auto; /* Pushes to the right */
           opacity: 0;
-          transition: opacity 0.3s;
-          z-index: 1;
-          pointer-events: none;
+          transform: scale(0);
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        .waf-nav-item:hover .waf-nav-glow {
+        .waf-nav-item-new.active .nav-active-dot {
           opacity: 1;
+          transform: scale(1);
         }
 
-        /* The "Sheen" or "Shine" passing through on hover */
-        .waf-nav-shine {
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(
-            105deg,
-            transparent 40%,
-            rgba(255, 255, 255, 0.05) 45%,
-            rgba(255, 255, 255, 0.1) 50%,
-            rgba(255, 255, 255, 0.05) 55%,
-            transparent 60%
-          );
-          transform: translateX(-100%);
-          transition: transform 0.6s ease;
-          z-index: 1;
-          pointer-events: none;
-        }
-
-        .waf-nav-item:hover .waf-nav-shine {
-          transform: translateX(100%);
+        .waf-sidebar-test.collapsed .nav-active-dot {
+          display: none;
         }
 
         /* Icon Animation */
-        .waf-nav-icon {
-          transition: all 0.2s;
+        .waf-nav-icon-new {
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+          color: #64748b;
         }
-        .waf-nav-icon.active-icon {
-          stroke: #06b6d4;
-          filter: drop-shadow(0 0 5px rgba(6,182,212,0.6));
+        
+        .waf-nav-item-new:hover .waf-nav-icon-new {
+          color: #cbd5e1;
         }
 
-        @keyframes lineFadeIn {
-          from { height: 0; opacity: 0; top: 50%; }
-          to { height: 100%; opacity: 1; top: 0; }
+        .waf-nav-item-new.active .waf-nav-icon-new {
+          color: #06b6d4;
+          filter: drop-shadow(0 0 6px rgba(6,182,212,0.6));
         }
+
+        /* Bottom System Status */
+        .waf-sidebar-footer {
+          padding: 24px;
+          position: relative;
+          z-index: 2;
+          background: linear-gradient(to top, rgba(0,0,0,0.2), transparent);
+          border-top: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .system-status-card {
+          background: rgba(0,0,0,0.3);
+          border: 1px solid rgba(255,255,255,0.05);
+          border-radius: 12px;
+          padding: 12px;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+        }
+
+        .status-pulse-ring {
+          position: relative;
+          width: 8px;
+          height: 8px;
+        }
+
+        .status-dot {
+          width: 8px;
+          height: 8px;
+          background-color: #10b981;
+          border-radius: 50%;
+          position: absolute;
+        }
+
+        .status-ping {
+          width: 100%;
+          height: 100%;
+          background-color: #10b981;
+          border-radius: 50%;
+          position: absolute;
+          animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+
+        .status-text {
+          font-size: 13px;
+          color: #94a3b8;
+          font-weight: 500;
+          white-space: nowrap;
+          transition: opacity 0.3s;
+        }
+
+        .waf-sidebar-test.collapsed .status-text {
+            opacity: 0;
+            width: 0;
+            overflow: hidden;
+            display: none;
+        }
+        
+        .waf-sidebar-test.collapsed .system-status-card {
+            justify-content: center;
+            padding: 12px 0;
+        }
+
+        .status-text span {
+          color: #fff;
+          font-weight: 600;
+          display: block;
+          font-size: 11px;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          margin-bottom: 2px;
+        }
+
+        @keyframes ping {
+          75%, 100% {
+            transform: scale(2.5);
+            opacity: 0;
+          }
+        }
+        
+        /* Toggle Collapse Button */
+        .sidebar-toggle-btn {
+            position: absolute;
+            right: -16px;
+            top: 40px;
+            width: 32px;
+            height: 32px;
+            background: #0f141e;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #94a3b8;
+            cursor: pointer;
+            z-index: 100;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            transition: all 0.3s;
+        }
+        .sidebar-toggle-btn:hover {
+            color: #fff;
+            background: rgba(6,182,212,0.2);
+            border-color: rgba(6,182,212,0.5);
+            transform: scale(1.1);
+        }
+
       `}</style>
 
-      <aside 
-        ref={sidebarRef}
-        className="waf-sidebar"
-        onMouseMove={handleSidebarMouseMove}
-        style={{
-          '--sidebar-glow-x': `${mousePos.x}px`,
-          '--sidebar-glow-y': `${mousePos.y}px`
-        }}
-      >
-        {/* Ambient background glow */}
-        <div className="waf-sidebar-ambient-glow" />
+      <aside className={`waf-sidebar-test ${isCollapsed ? 'collapsed' : ''}`}>
+        <div className="sidebar-glow-blob" />
+
+        <button
+          className="sidebar-toggle-btn"
+          onClick={() => setIsCollapsed(!isCollapsed)}
+        >
+          {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+        </button>
 
         {/* Logo */}
-        <div className="waf-sidebar-logo">
-          <Shield size={32} color="#06b6d4" fill="rgba(6,182,212,0.2)" />
-          <span className="waf-logo-text">HIWAF</span>
+        <div
+          className="waf-sidebar-logo-container"
+          onClick={() => navigate('/dashboard')}
+          title="Go to Dashboard"
+        >
+          <div className="waf-logo-icon-box">
+            <Shield size={22} color="#06b6d4" strokeWidth={2.5} />
+          </div>
+          <span className="waf-logo-text-new">HIWAF</span>
         </div>
 
         {/* Navigation Items */}
-        <nav className="waf-nav">
-          {navItems.map((item) => (
-            <NavItem 
-              key={item.path} 
-              item={item} 
-              isActive={location.pathname === item.path}
-            />
-          ))}
+        <nav className="waf-nav-new">
+          {navItems.map((item) => {
+            const isActive = location.pathname === item.path;
+            const Icon = item.icon;
+
+            return (
+              <div
+                key={item.path}
+                className={`waf-nav-item-new ${isActive ? 'active' : ''}`}
+                onClick={() => navigate(item.path)}
+              >
+                <div className="waf-nav-content-new">
+                  <Icon size={20} strokeWidth={isActive ? 2.5 : 2} className="waf-nav-icon-new" />
+                  <span className="waf-nav-label-new">{item.label}</span>
+                </div>
+                <div className="nav-active-dot" />
+              </div>
+            );
+          })}
         </nav>
+
+        {/* Footer Status */}
+        <div className="waf-sidebar-footer">
+          <div className="system-status-card">
+            <div className="status-pulse-ring">
+              <div className="status-ping"></div>
+              <div className="status-dot"></div>
+            </div>
+            <div className="status-text">
+              <span>Engine Status</span>
+              Active & Mitigating
+            </div>
+          </div>
+        </div>
+
       </aside>
     </>
   );
 };
 
-export default Sidebar;
+export default SidebarTest;

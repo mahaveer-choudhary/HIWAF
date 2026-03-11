@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Search, Calendar, Settings, Globe, Shield, 
-  CheckCircle, X, Power, ChevronDown, 
-  Layout, Activity, Users, AlertTriangle, RefreshCw, List, Clock, Bot, Zap, Eye
+import {
+  Search, Settings, Globe, Shield,
+  CheckCircle, X, Power, ChevronDown,
+  Users, RefreshCw, List, Clock, Bot, Zap, Eye
 } from 'lucide-react';
 import '../Dashboard.css';
 
@@ -32,18 +32,18 @@ const SettingsModal = ({ onClose, app, onBlockAutomation, blockAutomation }) => 
             <div style={{ fontSize: '13px', color: '#8892a4', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Active Profile</div>
             <div style={{ fontSize: '16px', fontWeight: '600', color: '#00d4ff' }}>{app ? app.name : 'None Selected'}</div>
           </div>
-          
+
           <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '16px', marginBottom: '20px' }}>
             <div style={{ fontSize: '14px', fontWeight: '600', marginBottom: '12px', color: '#f0f4f8' }}>Protection Features</div>
-            
+
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
               <div>
                 <div style={{ fontSize: '14px', color: '#e2e8f0' }}>Browser Challenge</div>
                 <div style={{ fontSize: '12px', color: '#8892a4' }}>Requires JavaScript execution to verify humans</div>
               </div>
-              <div style={{ 
-                padding: '4px 12px', 
-                borderRadius: '20px', 
+              <div style={{
+                padding: '4px 12px',
+                borderRadius: '20px',
                 background: app?.antibot_mode ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)',
                 color: app?.antibot_mode ? '#10b981' : '#ef4444',
                 fontSize: '12px', fontWeight: '600'
@@ -57,9 +57,9 @@ const SettingsModal = ({ onClose, app, onBlockAutomation, blockAutomation }) => 
                 <div style={{ fontSize: '14px', color: '#e2e8f0' }}>Block Automation Tools</div>
                 <div style={{ fontSize: '12px', color: '#8892a4' }}>Block curl, wget, Postman, Scrapy, etc.</div>
               </div>
-              <div style={{ 
-                padding: '4px 12px', 
-                borderRadius: '20px', 
+              <div style={{
+                padding: '4px 12px',
+                borderRadius: '20px',
                 background: 'rgba(16, 185, 129, 0.2)',
                 color: '#10b981',
                 fontSize: '12px', fontWeight: '600'
@@ -69,10 +69,10 @@ const SettingsModal = ({ onClose, app, onBlockAutomation, blockAutomation }) => 
             </div>
           </div>
 
-          <div style={{ 
-            padding: '16px', 
-            background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.1) 0%, rgba(0, 255, 136, 0.05) 100%)', 
-            borderRadius: '12px', 
+          <div style={{
+            padding: '16px',
+            background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.1) 0%, rgba(0, 255, 136, 0.05) 100%)',
+            borderRadius: '12px',
             border: '1px solid rgba(0, 212, 255, 0.2)'
           }}>
             <div style={{ fontSize: '13px', color: '#00d4ff', fontWeight: '600', marginBottom: '8px' }}>How It Works</div>
@@ -121,8 +121,8 @@ const BotStatCard = ({ label, value, icon: Icon, color, subtext, trend }) => (
       {subtext && <div style={{ fontSize: '12px', color: color, marginTop: '6px', fontWeight: '500' }}>{subtext}</div>}
     </div>
     {trend && (
-      <div style={{ 
-        fontSize: '12px', 
+      <div style={{
+        fontSize: '12px',
         color: trend > 0 ? '#10b981' : '#ef4444',
         fontWeight: '600'
       }}>
@@ -134,7 +134,7 @@ const BotStatCard = ({ label, value, icon: Icon, color, subtext, trend }) => (
 
 const AntiBot = () => {
   const navigate = useNavigate();
-  
+
   // State for Data
   const [sessions, setSessions] = useState([]);
   const [rawLogs, setRawLogs] = useState([]);
@@ -146,7 +146,7 @@ const AntiBot = () => {
     pass_rate: 0,
     bot_types: []
   });
-  
+
   // State for UI
   const [selectedAppId, setSelectedAppId] = useState('');
   const [view, setView] = useState('SESSIONS');
@@ -169,7 +169,7 @@ const AntiBot = () => {
 
       // 2. Fetch Anti-Bot specific logs (separate endpoint)
       const antiBotLogsRes = await axios.get('http://localhost:8000/api/antibot/logs');
-      
+
       if (antiBotLogsRes.data) {
         setRawLogs(antiBotLogsRes.data.logs || []);
         setSessions(antiBotLogsRes.data.sessions || []);
@@ -181,7 +181,7 @@ const AntiBot = () => {
         setAntiBotStats(statsRes.data);
       }
 
-    } catch (e) { 
+    } catch (e) {
       console.error("Fetch error:", e);
       // Fallback to legacy endpoint if new ones don't exist
       try {
@@ -189,7 +189,7 @@ const AntiBot = () => {
         if (logsRes.data && logsRes.data.logs) {
           const antiBotLogs = logsRes.data.logs.filter(log => log.type === 'Anti-Bot');
           setRawLogs(antiBotLogs);
-          
+
           // Build sessions from logs
           const sessionMap = {};
           antiBotLogs.forEach(log => {
@@ -217,9 +217,10 @@ const AntiBot = () => {
     setLoading(false);
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchData(); }, []);
 
-  // Auto-refresh every 10 seconds
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const interval = setInterval(fetchData, 10000);
     return () => clearInterval(interval);
@@ -233,9 +234,9 @@ const AntiBot = () => {
     setTogglingProtection(true);
     const currentMode = activeApp.antibot_mode ? 1 : 0;
     const newMode = currentMode === 1 ? 0 : 1;
-    
+
     // Optimistic Update
-    const updatedApps = apps.map(a => 
+    const updatedApps = apps.map(a =>
       a.id === activeApp.id ? { ...a, antibot_mode: newMode } : a
     );
     setApps(updatedApps);
@@ -250,15 +251,15 @@ const AntiBot = () => {
         defense_mode: activeApp.defense_mode || 1,
         antibot_mode: newMode
       });
-      
+
       // stop showing updating... immediately
       setTogglingProtection(false);
-      
+
       // wait for backend to commit, then sync once more
       setTimeout(fetchData, 1000);
 
 
-    } catch (e) { 
+    } catch (e) {
       console.error("Toggle failed:", e);
       // Revert on failure
       setApps(apps);
@@ -268,7 +269,7 @@ const AntiBot = () => {
   };
 
   const currentApp = apps.find(a => a.id === parseInt(selectedAppId));
-  
+
   // --- FILTERING ---
   const filteredLogs = useMemo(() => {
     return rawLogs.filter(item => {
@@ -305,7 +306,7 @@ const AntiBot = () => {
           borderRadius: '20px', padding: '32px', border: '1px solid rgba(0, 212, 255, 0.15)',
           display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative', overflow: 'hidden'
         }}>
-          <div style={{ 
+          <div style={{
             position: 'absolute', top: '-50%', right: '-10%', width: '400px', height: '400px',
             background: 'radial-gradient(circle, rgba(0, 212, 255, 0.1) 0%, transparent 70%)',
             pointerEvents: 'none'
@@ -316,18 +317,18 @@ const AntiBot = () => {
               Anti-Bot Protection
             </h1>
             <div style={{ color: '#8892a4', fontSize: '15px', maxWidth: '500px', lineHeight: '1.6' }}>
-              Intelligently distinguishes real humans from automated programs using JavaScript challenges. 
+              Intelligently distinguishes real humans from automated programs using JavaScript challenges.
               Blocks curl, wget, scrapy, and other automation tools automatically.
             </div>
             <div onClick={() => setShowBanner(false)} style={{ marginTop: '20px', color: '#00d4ff', fontSize: '13px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <X size={14} /> DISMISS
             </div>
           </div>
-          <div style={{ 
-            background: 'rgba(0,0,0,0.3)', 
-            padding: '24px', 
-            borderRadius: '16px', 
-            border: '1px solid rgba(0, 212, 255, 0.2)', 
+          <div style={{
+            background: 'rgba(0,0,0,0.3)',
+            padding: '24px',
+            borderRadius: '16px',
+            border: '1px solid rgba(0, 212, 255, 0.2)',
             textAlign: 'center',
             boxShadow: '0 10px 40px rgba(0, 212, 255, 0.1)'
           }}>
@@ -339,31 +340,31 @@ const AntiBot = () => {
 
       {/* STATS ROW */}
       <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
-        <BotStatCard 
-          label="Challenge Hits" 
-          value={totalHits.toLocaleString()} 
-          icon={Zap} 
-          color="#3b82f6" 
+        <BotStatCard
+          label="Challenge Hits"
+          value={totalHits.toLocaleString()}
+          icon={Zap}
+          color="#3b82f6"
           subtext="Challenges Served"
         />
-        <BotStatCard 
-          label="Verified Humans" 
-          value={totalVerified.toLocaleString()} 
-          icon={Users} 
-          color="#10b981" 
+        <BotStatCard
+          label="Verified Humans"
+          value={totalVerified.toLocaleString()}
+          icon={Users}
+          color="#10b981"
           subtext="Passed Challenge"
         />
-        <BotStatCard 
-          label="Bots Blocked" 
-          value={totalBlocked.toLocaleString()} 
-          icon={Bot} 
-          color="#ef4444" 
+        <BotStatCard
+          label="Bots Blocked"
+          value={totalBlocked.toLocaleString()}
+          icon={Bot}
+          color="#ef4444"
           subtext="Automation Detected"
         />
-        <BotStatCard 
-          label="Pass Rate" 
-          value={`${passRate}%`} 
-          icon={CheckCircle} 
+        <BotStatCard
+          label="Pass Rate"
+          value={`${passRate}%`}
+          icon={CheckCircle}
           color="#f59e0b"
           subtext={passRate >= 80 ? "Healthy" : passRate >= 50 ? "Moderate" : "Under Attack"}
         />
@@ -375,10 +376,10 @@ const AntiBot = () => {
         padding: '16px 20px', borderRadius: '16px', border: '1px solid rgba(255, 255, 255, 0.08)',
         display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap'
       }}>
-        
+
         {/* VIEW TOGGLE */}
         <div style={{ display: 'flex', background: 'rgba(255,255,255,0.05)', borderRadius: '10px', padding: '4px' }}>
-          <button 
+          <button
             onClick={() => setView('SESSIONS')}
             style={{
               background: view === 'SESSIONS' ? 'rgba(0, 212, 255, 0.15)' : 'transparent',
@@ -390,7 +391,7 @@ const AntiBot = () => {
           >
             <Users size={14} /> Sessions
           </button>
-          <button 
+          <button
             onClick={() => setView('EVENTS')}
             style={{
               background: view === 'EVENTS' ? 'rgba(0, 212, 255, 0.15)' : 'transparent',
@@ -408,16 +409,16 @@ const AntiBot = () => {
 
         {/* IP Search */}
         <div style={{ position: 'relative', width: '200px' }}>
-          <input 
-            placeholder="Filter by IP..." 
-            value={filterIp} 
+          <input
+            placeholder="Filter by IP..."
+            value={filterIp}
             onChange={(e) => setFilterIp(e.target.value)}
-            style={{ 
-              width: '100%', padding: '10px 12px 10px 36px', borderRadius: '10px', 
-              background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)', 
+            style={{
+              width: '100%', padding: '10px 12px 10px 36px', borderRadius: '10px',
+              background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)',
               color: '#f0f4f8', outline: 'none', fontSize: '13px',
               transition: 'border-color 0.2s'
-            }} 
+            }}
           />
           <Search size={14} color="#5a6478" style={{ position: 'absolute', left: 12, top: 12 }} />
         </div>
@@ -425,13 +426,13 @@ const AntiBot = () => {
         {/* App Selector */}
         <div style={{ position: 'relative', width: '220px' }}>
           <Globe size={14} color="#5a6478" style={{ position: 'absolute', left: 12, top: 12, zIndex: 10 }} />
-          <select 
-            value={selectedAppId} 
+          <select
+            value={selectedAppId}
             onChange={(e) => setSelectedAppId(e.target.value)}
-            style={{ 
-              width: '100%', padding: '10px 12px 10px 36px', borderRadius: '10px', 
-              background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)', 
-              color: '#f0f4f8', outline: 'none', fontSize: '13px', appearance: 'none', cursor: 'pointer' 
+            style={{
+              width: '100%', padding: '10px 12px 10px 36px', borderRadius: '10px',
+              background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)',
+              color: '#f0f4f8', outline: 'none', fontSize: '13px', appearance: 'none', cursor: 'pointer'
             }}
           >
             {apps.map(a => <option key={a.id} value={a.id} style={{ background: '#0f172a' }}>{a.name}</option>)}
@@ -441,54 +442,54 @@ const AntiBot = () => {
         </div>
 
         <div style={{ flex: 1 }} />
-        
+
         {/* Refresh Button */}
-        <button 
-          onClick={fetchData} 
+        <button
+          onClick={fetchData}
           disabled={loading}
           style={{
             display: 'flex', alignItems: 'center', gap: '8px',
             background: 'rgba(0, 212, 255, 0.1)', border: '1px solid rgba(0, 212, 255, 0.3)',
-            color: '#00d4ff', padding: '10px 16px', borderRadius: '10px', 
+            color: '#00d4ff', padding: '10px 16px', borderRadius: '10px',
             cursor: loading ? 'not-allowed' : 'pointer', fontWeight: '600', fontSize: '13px',
             opacity: loading ? 0.6 : 1, transition: 'all 0.2s'
           }}
         >
-          <RefreshCw size={16} className={loading ? 'spin' : ''} style={{ transition: 'transform 0.3s' }} /> 
+          <RefreshCw size={16} className={loading ? 'spin' : ''} style={{ transition: 'transform 0.3s' }} />
           {loading ? 'Loading...' : 'Refresh'}
         </button>
 
         {/* Protection Toggle */}
         {currentApp && (
-          <button 
+          <button
             onClick={handleToggle}
             disabled={togglingProtection}
             style={{
               display: 'flex', alignItems: 'center', gap: '8px',
-              background: currentApp.antibot_mode 
-                ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(16, 185, 129, 0.1) 100%)' 
+              background: currentApp.antibot_mode
+                ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(16, 185, 129, 0.1) 100%)'
                 : 'rgba(255, 255, 255, 0.05)',
-              border: currentApp.antibot_mode 
-                ? '1px solid rgba(16, 185, 129, 0.4)' 
+              border: currentApp.antibot_mode
+                ? '1px solid rgba(16, 185, 129, 0.4)'
                 : '1px solid rgba(255, 255, 255, 0.15)',
               color: currentApp.antibot_mode ? '#10b981' : '#8892a4',
-              padding: '10px 20px', borderRadius: '10px', 
-              cursor: togglingProtection ? 'not-allowed' : 'pointer', 
-              fontWeight: '700', fontSize: '13px', 
+              padding: '10px 20px', borderRadius: '10px',
+              cursor: togglingProtection ? 'not-allowed' : 'pointer',
+              fontWeight: '700', fontSize: '13px',
               transition: 'all 0.3s ease',
               boxShadow: currentApp.antibot_mode ? '0 4px 20px rgba(16, 185, 129, 0.2)' : 'none',
               opacity: togglingProtection ? 0.7 : 1
             }}
           >
-            <Power size={16} style={{ 
+            <Power size={16} style={{
               filter: currentApp.antibot_mode ? 'drop-shadow(0 0 8px rgba(16, 185, 129, 0.5))' : 'none'
-            }} /> 
+            }} />
             {togglingProtection ? 'Updating...' : (currentApp.antibot_mode ? 'Protection ON' : 'Protection OFF')}
           </button>
         )}
 
         {/* Overview Button */}
-        <button 
+        <button
           onClick={() => currentApp && navigate(`/application/${currentApp.id}`)}
           style={{
             display: 'flex', alignItems: 'center', gap: '8px',
@@ -502,7 +503,7 @@ const AntiBot = () => {
         </button>
 
         {/* Settings Button */}
-        <button 
+        <button
           onClick={() => setShowSettings(true)}
           style={{
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -595,24 +596,24 @@ const AntiBot = () => {
                     <td style={{ padding: '16px 24px' }}>
                       <span style={{
                         background: item.action === 'Challenge Passed' || item.rule_name === 'Challenge Passed'
-                          ? 'rgba(16, 185, 129, 0.15)' 
+                          ? 'rgba(16, 185, 129, 0.15)'
                           : item.action === 'Bot Blocked' || item.rule_name === 'Bot Blocked'
                             ? 'rgba(239, 68, 68, 0.15)'
                             : 'rgba(245, 158, 11, 0.15)',
                         border: item.action === 'Challenge Passed' || item.rule_name === 'Challenge Passed'
-                          ? '1px solid rgba(16, 185, 129, 0.3)' 
+                          ? '1px solid rgba(16, 185, 129, 0.3)'
                           : item.action === 'Bot Blocked' || item.rule_name === 'Bot Blocked'
                             ? '1px solid rgba(239, 68, 68, 0.3)'
                             : '1px solid rgba(245, 158, 11, 0.3)',
                         color: item.action === 'Challenge Passed' || item.rule_name === 'Challenge Passed'
-                          ? '#10b981' 
+                          ? '#10b981'
                           : item.action === 'Bot Blocked' || item.rule_name === 'Bot Blocked'
                             ? '#ef4444'
                             : '#f59e0b',
                         padding: '5px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', textTransform: 'uppercase'
                       }}>
-                        {item.action === 'Challenge Passed' || item.rule_name === 'Challenge Passed' 
-                          ? 'VERIFIED' 
+                        {item.action === 'Challenge Passed' || item.rule_name === 'Challenge Passed'
+                          ? 'VERIFIED'
                           : item.action === 'Bot Blocked' || item.rule_name === 'Bot Blocked'
                             ? 'BLOCKED'
                             : 'CHALLENGE'}
@@ -640,7 +641,7 @@ const AntiBot = () => {
                   </div>
                   <div style={{ fontSize: '15px', fontWeight: '500' }}>No bot activity recorded yet</div>
                   <div style={{ fontSize: '13px', marginTop: '8px' }}>
-                    {currentApp?.antibot_mode 
+                    {currentApp?.antibot_mode
                       ? "Anti-bot protection is active. Logs will appear when bots are detected."
                       : "Enable anti-bot protection to start monitoring bot traffic."}
                   </div>
@@ -653,8 +654,8 @@ const AntiBot = () => {
 
       {/* SETTINGS MODAL */}
       {showSettings && (
-        <SettingsModal 
-          onClose={() => setShowSettings(false)} 
+        <SettingsModal
+          onClose={() => setShowSettings(false)}
           app={currentApp}
         />
       )}

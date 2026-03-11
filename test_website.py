@@ -3,6 +3,7 @@ from flask import Flask, redirect
 app = Flask(__name__)
 
 # --- ENDPOINTS FOR TESTING ---
+
 @app.route('/success')
 def home(): return "<h1>Welcome to the Safe Zone</h1>", 200
 
@@ -28,5 +29,5 @@ def error(): return "Server Crash!", 500
 def catch_all(path): return "Not Found", 404
 
 if __name__ == '__main__':
-    print("🌟 Backend Running on Port 5000")
-    app.run(port=5000)
+    print("🌟 Backend Running on Port 5001")
+    app.run(port=5001)

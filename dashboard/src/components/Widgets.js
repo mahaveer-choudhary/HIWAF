@@ -20,7 +20,7 @@ export const StatCard = ({ label, value, icon, isError = false, subtext }) => {
   }, []);
 
   return (
-    <div 
+    <div
       className={`waf-stat-card ${isError ? 'alert' : ''}`}
       onMouseMove={handleMouseMove}
     >
@@ -96,10 +96,10 @@ export const DonutWidget = ({ title, data, onMore, customColors }) => {
                 padding: '12px 16px',
                 boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)'
               }}
-              itemStyle={{ 
-                color: '#f0f4f8', 
-                fontFamily: 'JetBrains Mono, monospace', 
-                fontSize: '12px' 
+              itemStyle={{
+                color: '#f0f4f8',
+                fontFamily: 'JetBrains Mono, monospace',
+                fontSize: '12px'
               }}
             />
           </PieChart>
@@ -168,8 +168,8 @@ export const ListWidget = ({ title, data, color = '#00d4ff', onMore }) => {
               <div className="waf-list-bar-bg">
                 <div
                   className="waf-list-bar-fill"
-                  style={{ 
-                    width: `${percent}%`, 
+                  style={{
+                    width: `${percent}%`,
                     background: `linear-gradient(90deg, ${color}, ${color}88)`,
                     boxShadow: `0 0 10px ${color}40`
                   }}
@@ -214,22 +214,22 @@ export const MiniStatWidget = ({ title, value, subtext, icon: Icon, color }) => 
       <Icon size={24} />
     </div>
     <div>
-      <div style={{ 
-        color: '#8892a4', 
-        fontSize: '11px', 
-        fontWeight: '600', 
-        textTransform: 'uppercase', 
-        letterSpacing: '0.08em', 
-        marginBottom: '6px' 
+      <div style={{
+        color: '#8892a4',
+        fontSize: '11px',
+        fontWeight: '600',
+        textTransform: 'uppercase',
+        letterSpacing: '0.08em',
+        marginBottom: '6px'
       }}>
         {title}
       </div>
-      <div style={{ 
-        color: '#f0f4f8', 
-        fontSize: '26px', 
-        fontWeight: '700', 
-        fontFamily: 'JetBrains Mono, monospace', 
-        lineHeight: '1' 
+      <div style={{
+        color: '#f0f4f8',
+        fontSize: '26px',
+        fontWeight: '700',
+        fontFamily: 'JetBrains Mono, monospace',
+        lineHeight: '1'
       }}>
         {typeof value === 'number' ? value.toLocaleString() : value}
       </div>
@@ -242,4 +242,5 @@ export const MiniStatWidget = ({ title, value, subtext, icon: Icon, color }) => 
   </div>
 );
 
-export default { StatCard, DonutWidget, ListWidget, MiniStatWidget };
+const Widgets = { StatCard, DonutWidget, ListWidget, MiniStatWidget };
+export default Widgets;

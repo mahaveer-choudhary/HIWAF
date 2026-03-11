@@ -37,8 +37,10 @@ HIWAF is a comprehensive, high-performance Web Application Firewall (WAF) design
 HIWAF/
 ├── waf_proxy.py              # Main Flask WAF engine
 ├── antibot.py                # Anti-bot challenge system
-├── mock_backend.py           # Test backend application
+├── test_website.py           # Test backend application
 ├── traffic_generator.py      # Automated testing tool
+├── utils/                    # Utility functions and shared logic
+│   └── auth.py               # Authentication and JWT handling
 ├── detection_engine/
 │   └── signatures.py         # Signature-based detection rules
 ├── dashboard/                # React web dashboard
@@ -89,7 +91,7 @@ npm start
 ### 4. (Optional) Mock Backend for Testing
 ```bash
 # In a separate terminal
-python mock_backend.py
+python test_website.py
 ```
 
 ## 🚀 Usage

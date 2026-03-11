@@ -470,7 +470,10 @@ const Applications = () => {
   const handleSaveApp = async (appData) => {
     try {
       let cleanUpstream = appData.upstream;
-      if (!cleanUpstream.startsWith('http')) cleanUpstream = `http://${cleanUpstream}`;
+      if (!cleanUpstream.startsWith('http')) {
+        const prefix = appData.protocol === 'HTTPS' ? 'https://' : 'http://';
+        cleanUpstream = `${prefix}${cleanUpstream}`;
+      }
       const payload = { ...appData, upstream: cleanUpstream };
 
       if (appData.id) {
